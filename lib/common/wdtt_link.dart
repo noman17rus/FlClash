@@ -275,7 +275,10 @@ void applyWdttRouting(
         ],
       if (wdttEnabled) wdttRulesName(profileId): directRules,
       if (managed)
-        olcrtcRulesName(profileId): ['MATCH,${olcrtcTransportName(profileId)}'],
+        olcrtcRulesName(profileId): [
+          'RULE-SET,$wdttWhitelistName,DIRECT',
+          'MATCH,${olcrtcTransportName(profileId)}',
+        ],
     };
     config['rules'] = [
       'MATCH,${wdttRouteGroupName(profileId, managed: managed)}',

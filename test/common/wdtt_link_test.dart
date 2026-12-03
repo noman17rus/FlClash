@@ -46,6 +46,28 @@ void main() {
     },
   );
 
+  test('keeps the mobile whitelist direct in managed olcRTC mode', () {
+    final config = wdttFallbackConfig(
+      [
+        {'name': 'Primary', 'type': 'vless'},
+      ],
+      17,
+      subscriptionToken: 'token',
+    );
+    config['rules'] = ['MATCH,VLESS'];
+    applyWdttRouting(config, 17, whitelistPath: '/cache/white', managed: true);
+    expect(config['rules'], ['MATCH,VLESS / olcRTC / WDTT [17]']);
+    expect(config['sub-rules']['olcRTC rules [17]'], [
+      'RULE-SET,$wdttWhitelistName,DIRECT',
+      'MATCH,olcRTC transport [17]',
+    ]);
+    expect(config['sub-rules']['WDTT rules [17]'], [
+      'RULE-SET,$wdttWhitelistName,DIRECT',
+      'MATCH,WDTT transport [17]',
+    ]);
+    expect(config['rule-providers'][wdttWhitelistName]['behavior'], 'domain');
+  });
+
   test('leaves exclusive automatic selection to the Android service', () {
     final config = wdttFallbackConfig([
       {'name': 'Primary', 'type': 'vless'},
