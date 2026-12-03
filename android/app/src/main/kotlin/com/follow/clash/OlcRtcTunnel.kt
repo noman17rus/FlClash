@@ -70,8 +70,8 @@ internal class OlcRtcTunnel {
                 current.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(config) }
                 current.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
                     lines.forEach { line ->
-                        if (line == "OLCRTC_READY") synchronized(lock) {
-                            if (generation == run) ready = true
+                        if (line == "OLCRTC_READY" || line == "OLCRTC_UNREADY") synchronized(lock) {
+                            if (generation == run) ready = line == "OLCRTC_READY"
                         }
                     }
                 }
@@ -134,7 +134,7 @@ internal class OlcRtcTunnel {
     }
 
     private fun readCarrierConfig(subscription: String, cache: AtomicFile): String {
-        val conn = URI("$subscription/metadata").toURL().openConnection(Proxy.NO_PROXY) as HttpsURLConnection
+        val conn = URI("$subscription/metadata?rooms=1").toURL().openConnection(Proxy.NO_PROXY) as HttpsURLConnection
         try {
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 5_000
