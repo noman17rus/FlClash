@@ -159,6 +159,7 @@ typedef _WdttProfileTask = ({
   bool wdttFallback,
   bool wdttStandalone,
   bool googleByeDpi,
+  bool managedTransport,
 });
 
 Future<RealProfile> makeRealProfileTask(
@@ -166,12 +167,14 @@ Future<RealProfile> makeRealProfileTask(
   bool wdttFallback = false,
   bool wdttStandalone = false,
   bool googleByeDpi = false,
+  bool managedTransport = false,
 }) async {
   return compute<_WdttProfileTask, RealProfile>(_makeRealProfileTask, (
     state: data,
     wdttFallback: wdttFallback,
     wdttStandalone: wdttStandalone,
     googleByeDpi: googleByeDpi,
+    managedTransport: managedTransport,
   ));
 }
 
@@ -457,6 +460,11 @@ Future<RealProfile> _makeRealProfileTask(_WdttProfileTask args) async {
       ),
       standalone: args.wdttStandalone,
       googleByeDpi: args.googleByeDpi,
+      managed: args.managedTransport,
+      vlessEnabled: !args.managedTransport || overrides.vlessEnabled,
+      wdttEnabled:
+          !args.managedTransport ||
+          (overrides.wdttEnabled && overrides.wdttFallbackLink.isWdttLink),
     );
   }
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));

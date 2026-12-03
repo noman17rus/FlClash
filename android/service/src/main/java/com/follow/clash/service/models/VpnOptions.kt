@@ -27,6 +27,7 @@ data class VpnOptions(
     val mtu: Int = 0,
     val congestionController: String? = null,
     val wdttLink: String? = null,
+    val transportSubscription: String? = null,
     val wdttFallback: Boolean = false,
     val byeDpiStrategy: String? = null,
 )

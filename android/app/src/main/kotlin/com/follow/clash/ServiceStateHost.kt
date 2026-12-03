@@ -20,11 +20,13 @@ internal data class ServiceRuntime(
     val vpn: Boolean,
     val startedAtMillis: Long,
     val wdttLink: String? = null,
+    val transportSubscription: String? = null,
     val wdttFallback: Boolean = false,
 )
 
 internal fun ServiceRuntime.matchesWdtt(options: VpnOptions): Boolean =
-    wdttLink == options.wdttLink && wdttFallback == options.wdttFallback
+    wdttLink == options.wdttLink && wdttFallback == options.wdttFallback &&
+        transportSubscription == options.transportSubscription
 
 /**
  * The machine owns the arbitration and the transitions; this is only the part that cannot run on a

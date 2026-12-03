@@ -281,7 +281,13 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
       !safeMode &&
       fallbackLink.isWdttLink &&
       (!managed || wdttEnabled);
-  final wdttFallback = useWdtt && (!managed || vlessEnabled);
+  final useManagedTransport =
+      system.isAndroid &&
+      !safeMode &&
+      managed &&
+      isProvisioningSubscription(profileUrl);
+  final wdttFallback =
+      useWdtt && (!managed || vlessEnabled || useManagedTransport);
   final wdttLink = useWdtt
       ? extractWdttLink(fallbackLink)
       : system.isAndroid && !safeMode && profileUrl.isWdttLink
@@ -309,6 +315,7 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     mtu: tun.mtu,
     congestionController: tun.congestionController,
     wdttLink: wdttLink,
+    transportSubscription: useManagedTransport ? profileUrl : null,
     wdttFallback: wdttFallback,
     byeDpiStrategy: useWdtt ? strategy : null,
   );

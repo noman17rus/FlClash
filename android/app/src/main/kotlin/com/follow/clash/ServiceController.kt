@@ -50,6 +50,7 @@ object ServiceController {
         }
     }
     private val wdtt = WdttTunnel(::handleWdttFailure)
+    private val olcrtc = OlcRtcTunnel()
     private var failoverJob: Job? = null
     private var byeDpiJob: Job? = null
     @Volatile
@@ -156,12 +157,14 @@ object ServiceController {
             startedAtMillis = runtime?.startedAtMillis ?: System.currentTimeMillis(),
             wdttLink = options.wdttLink,
             wdttFallback = options.wdttFallback,
+            transportSubscription = options.transportSubscription,
         )
         if (replaceTunnel && options.wdttLink != null) {
             byeDpiJob = GlobalState.launch { ByeDpi.monitor() }
-            if (options.wdttFallback) {
-                startFailover(requireNotNull(runtime), requireNotNull(options.wdttLink))
-            }
+        }
+        if (replaceTunnel && (options.wdttFallback || options.transportSubscription != null)) {
+            options.transportSubscription?.let(olcrtc::prefetch)
+            startFailover(requireNotNull(runtime))
         }
         true
     }
@@ -189,32 +192,53 @@ object ServiceController {
         failover = null
         wdttRetryAt = 0
         wdtt.stop()
+        olcrtc.stop(clearPrefetch = true)
     }
 
-    private fun startFailover(active: ServiceRuntime, link: String) {
+    private fun startFailover(active: ServiceRuntime) {
         val monitor = WdttFailover(reconcile = { needed, networkChanged ->
             lock.withLock {
                 if (runtime !== active) return@withLock false
-                if (!needed || networkChanged) {
-                    wdtt.stop()
-                    if (networkChanged && wdttRetryAt != Long.MAX_VALUE) wdttRetryAt = 0
-                }
-                if (needed && !wdtt.isRunning && SystemClock.elapsedRealtime() >= wdttRetryAt) {
-                    wdttRetryAt = SystemClock.elapsedRealtime() + connectionMode.retryInterval
-                    startWdttFallback(link)
-                }
-                wdtt.isReady
+                if (!needed) olcrtc.stop()
+                reconcileWdtt(active.wdttLink, needed, networkChanged, false)
             }
-        }, connectionMode = { connectionMode })
+        }, connectionMode = { connectionMode }, managedReconcile = { transport, needed, networkChanged, manual ->
+            lock.withLock {
+                if (runtime !== active) return@withLock false
+                when (transport) {
+                    ManagedTransport.VLESS -> true
+                    ManagedTransport.WDTT -> reconcileWdtt(active.wdttLink, needed, networkChanged, manual)
+                    ManagedTransport.OLCRTC -> {
+                        if (!needed || networkChanged) olcrtc.stop()
+                        if (needed) active.transportSubscription?.let {
+                            olcrtc.start(it, connectionMode.retryInterval)
+                        }
+                        olcrtc.isReady
+                    }
+                }
+            }
+        })
         failover = monitor
         failoverJob = GlobalState.launch {
             monitor.run()
         }
     }
 
-    private suspend fun startWdttFallback(link: String) {
+    private suspend fun reconcileWdtt(link: String?, needed: Boolean, networkChanged: Boolean, manual: Boolean): Boolean {
+        if (!needed || networkChanged) {
+            wdtt.stop()
+            if (networkChanged && wdttRetryAt != Long.MAX_VALUE) wdttRetryAt = 0
+        }
+        if (link != null && needed && !wdtt.isRunning && SystemClock.elapsedRealtime() >= wdttRetryAt) {
+            wdttRetryAt = SystemClock.elapsedRealtime() + connectionMode.retryInterval
+            startWdttFallback(link, manual)
+        }
+        return wdtt.isReady
+    }
+
+    private suspend fun startWdttFallback(link: String, manual: Boolean) {
         try {
-            wdtt.start(link, allowManualCaptcha = false)
+            wdtt.start(link, allowManualCaptcha = manual)
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {

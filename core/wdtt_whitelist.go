@@ -125,7 +125,7 @@ func installWdttWhitelist(cfg *config.Config) {
 
 func wdttRoutingTarget() string {
 	for name, proxy := range tunnel.AllProxies() {
-		if !strings.HasPrefix(name, "VLESS / WDTT [") {
+		if !strings.HasPrefix(name, "VLESS / WDTT [") && !strings.HasPrefix(name, "VLESS / olcRTC / WDTT [") {
 			continue
 		}
 		for depth := 0; proxy != nil && depth < 8; depth++ {

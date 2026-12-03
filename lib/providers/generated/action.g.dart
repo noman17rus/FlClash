@@ -91,7 +91,7 @@ final class SetupActionProvider extends $NotifierProvider<SetupAction, void> {
   }
 }
 
-String _$setupActionHash() => r'2cc958c671ec72b2134e8518e3dcffdeabfa2938';
+String _$setupActionHash() => r'5c70aa25ff9364d978dc6940f0419537dbfc131f';
 
 abstract class _$SetupAction extends $Notifier<void> {
   void build();

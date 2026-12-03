@@ -316,6 +316,7 @@ abstract class VpnOptions with _$VpnOptions {
     @Default(0) int mtu,
     @Default('') String congestionController,
     String? wdttLink,
+    String? transportSubscription,
     @Default(false) bool wdttFallback,
     String? byeDpiStrategy,
   }) = _VpnOptions;
@@ -344,6 +345,7 @@ extension VpnOptionsExt on VpnOptions {
     final accepts = accessControl.mode == AccessControlMode.acceptSelected;
     return copyWith(
       wdttLink: null,
+      transportSubscription: null,
       wdttFallback: false,
       byeDpiStrategy: null,
       port: systemProxy ? port : 0,

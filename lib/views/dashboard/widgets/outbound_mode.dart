@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -341,7 +342,19 @@ class _WdttRouteCardState extends ConsumerState<WdttRouteCard> {
   @override
   Widget build(BuildContext context) {
     final id = widget.profileId;
-    final group = wdttRouteGroupName(id);
+    final profile = ref.watch(currentProfileProvider);
+    final managed =
+        profile?.isManaged == true &&
+        isProvisioningSubscription(profile?.url ?? '');
+    final group = wdttRouteGroupName(id, managed: managed);
+    final modes = [
+      WdttRouteMode.automatic,
+      if (!managed || profile?.overrides.vlessEnabled == true)
+        WdttRouteMode.vless,
+      if (managed) WdttRouteMode.olcrtc,
+      if (!managed || profile?.overrides.wdttEnabled == true)
+        WdttRouteMode.wdtt,
+    ];
     final selected =
         ref.watch(
           currentProfileProvider.select(
@@ -383,6 +396,10 @@ class _WdttRouteCardState extends ConsumerState<WdttRouteCard> {
             (exit) => exit.startsWith('"${wdttTransportName(id)}" Socks5 '),
           )
         ? ('WDTT', DashboardChipTone.ok)
+        : exits.any(
+            (exit) => exit.startsWith('"${olcrtcTransportName(id)}" Socks5 '),
+          )
+        ? ('olcRTC', DashboardChipTone.ok)
         : exits.any(_vlessExit.hasMatch)
         ? ('VLESS', DashboardChipTone.ok)
         : exits.any((exit) => exit.startsWith('"DIRECT" Direct '))
@@ -426,12 +443,12 @@ class _WdttRouteCardState extends ConsumerState<WdttRouteCard> {
         : null;
     final controls = DashboardConnectedGroup(
       children: [
-        for (final (index, mode) in WdttRouteMode.values.indexed)
+        for (final (index, mode) in modes.indexed)
           Expanded(
             child: DashboardConnectedButton(
               selected: selected == mode.proxyName(id),
               first: index == 0,
-              last: index == WdttRouteMode.values.length - 1,
+              last: index == modes.length - 1,
               outer: OutboundModeCard._outer,
               inner: 12,
               background: DashboardColors.of(context).tone,
@@ -513,14 +530,14 @@ class _WdttRouteCardState extends ConsumerState<WdttRouteCard> {
                   .copyWith(color: context.colorScheme.onSurfaceVariant),
             ),
           ],
-          if (widget.simple)
+          if (widget.simple && !managed)
             Text(
               l10n.simpleRouteHint,
               style: AppTextStyle.footnote
                   .of(context)
                   .copyWith(color: context.colorScheme.onSurfaceVariant),
             )
-          else if (active)
+          else if (active && !managed)
             DefaultTextStyle(
               style: AppTextStyle.footnote.of(context),
               child: failover != null
@@ -535,6 +552,7 @@ class _WdttRouteCardState extends ConsumerState<WdttRouteCard> {
   String _label(WdttRouteMode mode, String auto) => switch (mode) {
     WdttRouteMode.automatic => auto,
     WdttRouteMode.vless => 'VLESS',
+    WdttRouteMode.olcrtc => 'olcRTC',
     WdttRouteMode.wdtt => 'WDTT',
   };
 }

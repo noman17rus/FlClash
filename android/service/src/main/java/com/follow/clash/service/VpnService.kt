@@ -230,7 +230,7 @@ class VpnService : SystemVpnService(), ManagedService {
 
     private fun Builder.configureAccessControl(options: VpnOptions) {
         val accessControl = options.accessControlProps
-        val bypassOwnApp = options.wdttLink != null
+        val bypassOwnApp = options.wdttLink != null || options.transportSubscription != null
         if (!accessControl.enable) {
             if (bypassOwnApp) addDisallowedApplication(packageName)
             return
@@ -246,7 +246,7 @@ class VpnService : SystemVpnService(), ManagedService {
                     addApplication(name, ::addAllowedApplication)
                 }
                 check(!bypassOwnApp || added.any { it }) {
-                    "WDTT needs an installed app in the VPN allowlist"
+                    "The tunnel needs an installed app in the VPN allowlist"
                 }
             }
 

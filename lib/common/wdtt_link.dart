@@ -1,6 +1,10 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
 import 'constant.dart';
 
-enum WdttRouteMode { automatic, vless, wdtt }
+enum WdttRouteMode { automatic, vless, olcrtc, wdtt }
 
 const wdttWhitelistName = 'FlClash WDTT whitelist';
 const wdttWhitelistUrl =
@@ -13,13 +17,22 @@ String wdttTransportName(int profileId) => 'WDTT transport [$profileId]';
 String vlessTransportName(int profileId) => 'VLESS transport [$profileId]';
 String wdttRulesName(int profileId) => 'WDTT rules [$profileId]';
 String vlessRulesName(int profileId) => 'VLESS rules [$profileId]';
+String olcrtcTransportName(int profileId) => 'olcRTC transport [$profileId]';
+String olcrtcRulesName(int profileId) => 'olcRTC rules [$profileId]';
+String activeTransportName(int profileId) => 'Active transport [$profileId]';
 
-String wdttRouteGroupName(int profileId) => 'VLESS / WDTT [$profileId]';
+String wdttRouteGroupName(int profileId, {bool managed = false}) => managed
+    ? 'VLESS / olcRTC / WDTT [$profileId]'
+    : 'VLESS / WDTT [$profileId]';
+
+String managedTransportGroup(WdttRouteMode mode, int profileId) =>
+    '${mode.name} route [$profileId]';
 
 extension WdttRouteModeName on WdttRouteMode {
   String proxyName(int profileId) => switch (this) {
     WdttRouteMode.automatic => 'Auto [$profileId]',
     WdttRouteMode.vless => 'VLESS [$profileId]',
+    WdttRouteMode.olcrtc => 'olcRTC [$profileId]',
     WdttRouteMode.wdtt => 'WDTT [$profileId]',
   };
 }
@@ -75,12 +88,18 @@ Map<String, dynamic> wdttFallbackConfig(
   List<Map<String, dynamic>> proxies,
   int profileId, {
   bool googleByeDpi = false,
+  String? subscriptionToken,
+  bool vlessEnabled = true,
+  bool wdttEnabled = true,
 }) {
-  final route = wdttRouteGroupName(profileId);
+  final managed = subscriptionToken != null;
+  final route = wdttRouteGroupName(profileId, managed: managed);
   final wdtt = WdttRouteMode.wdtt.proxyName(profileId);
-  final hasWarp = proxies.any(
-    (proxy) => proxy['name'] == warpProxyName && proxy['type'] == 'vless',
-  );
+  final hasWarp =
+      vlessEnabled &&
+      proxies.any(
+        (proxy) => proxy['name'] == warpProxyName && proxy['type'] == 'vless',
+      );
   final primary = [
     for (final proxy in proxies)
       if (proxy['type'] == 'vless' && proxy['name'] != warpProxyName)
@@ -98,16 +117,45 @@ Map<String, dynamic> wdttFallbackConfig(
     'timeout': 5000,
     'lazy': true,
   };
+  final modes = [
+    WdttRouteMode.automatic,
+    if (vlessEnabled) WdttRouteMode.vless,
+    if (managed) WdttRouteMode.olcrtc,
+    if (wdttEnabled) WdttRouteMode.wdtt,
+  ];
+  final targets = {
+    if (vlessEnabled) WdttRouteMode.vless: vlessRulesName(profileId),
+    if (wdttEnabled) WdttRouteMode.wdtt: wdttRulesName(profileId),
+    if (managed) WdttRouteMode.olcrtc: olcrtcRulesName(profileId),
+  };
+  Map<String, dynamic> selector(String name, List<String> members) => {
+    'name': name,
+    'type': 'select',
+    'hidden': true,
+    'proxies': members,
+  };
   return {
     'proxies': [
       ...proxies,
-      wdttProxyConfig(wdttTransportName(profileId)),
-      for (final entry in {
-        WdttRouteMode.vless.proxyName(profileId): vlessRulesName(profileId),
-        wdtt: wdttRulesName(profileId),
-      }.entries)
-        {'name': entry.key, 'type': 'rematch', 'target-sub-rule': entry.value},
-      if (googleByeDpi)
+      if (wdttEnabled) wdttProxyConfig(wdttTransportName(profileId)),
+      if (managed)
+        {
+          ...wdttProxyConfig(olcrtcTransportName(profileId)),
+          'port': 1085,
+          'username': 'everens',
+          'password': sha256
+              .convert(utf8.encode('everens-olcrtc-local:$subscriptionToken'))
+              .toString(),
+        },
+      for (final entry in targets.entries)
+        {
+          'name': managed
+              ? managedTransportGroup(entry.key, profileId)
+              : entry.key.proxyName(profileId),
+          'type': 'rematch',
+          'target-sub-rule': entry.value,
+        },
+      if (googleByeDpi && vlessEnabled)
         {
           'name': 'ByeDPI [$profileId]',
           'type': 'socks5',
@@ -122,16 +170,25 @@ Map<String, dynamic> wdttFallbackConfig(
         'type': 'select',
         'hidden': true,
         'proxies': [
-          for (final mode in WdttRouteMode.values) mode.proxyName(profileId),
+          for (final mode in modes) mode.proxyName(profileId),
           if (hasWarp) warpRouteGroupName(profileId),
         ],
       },
-      {
-        'name': WdttRouteMode.automatic.proxyName(profileId),
-        'type': 'select',
-        'hidden': true,
-        'proxies': [WdttRouteMode.vless.proxyName(profileId), wdtt],
-      },
+      if (managed) ...[
+        for (final mode in modes)
+          selector(mode.proxyName(profileId), [activeTransportName(profileId)]),
+        selector(activeTransportName(profileId), [
+          'REJECT',
+          for (final mode in targets.keys)
+            managedTransportGroup(mode, profileId),
+        ]),
+      ] else
+        {
+          'name': WdttRouteMode.automatic.proxyName(profileId),
+          'type': 'select',
+          'hidden': true,
+          'proxies': [WdttRouteMode.vless.proxyName(profileId), wdtt],
+        },
       if (hasWarp)
         {
           'name': warpRouteGroupName(profileId),
@@ -139,8 +196,8 @@ Map<String, dynamic> wdttFallbackConfig(
           'hidden': false,
           'proxies': [warpProxyName],
         },
-      fallback(primary),
-      if (googleByeDpi)
+      if (vlessEnabled) fallback(primary),
+      if (googleByeDpi && vlessEnabled)
         for (final service in ['YouTube', 'Google'])
           {
             'name': '$service [$profileId]',
@@ -165,6 +222,9 @@ void applyWdttRouting(
   required String whitelistPath,
   bool standalone = false,
   bool googleByeDpi = false,
+  bool managed = false,
+  bool vlessEnabled = true,
+  bool wdttEnabled = true,
 }) {
   final providers = config['rule-providers'] as Map? ?? const {};
   if (providers.containsKey(wdttWhitelistName)) {
@@ -197,23 +257,29 @@ void applyWdttRouting(
   } else {
     final subRules = config['sub-rules'] as Map? ?? const {};
     if (subRules.containsKey(vlessRulesName(profileId)) ||
-        subRules.containsKey(wdttRulesName(profileId))) {
+        subRules.containsKey(wdttRulesName(profileId)) ||
+        (managed && subRules.containsKey(olcrtcRulesName(profileId)))) {
       throw const FormatException('Reserved WDTT sub-rule name');
     }
     config['sub-rules'] = {
       ...subRules,
-      vlessRulesName(profileId): [
-        'AND,((IN-TYPE,INNER),(DOMAIN,raw.githubusercontent.com)),${vlessTransportName(profileId)}',
-        if (googleByeDpi) ...[
-          'GEOSITE,youtube,YouTube [$profileId]',
-          'GEOSITE,google,Google [$profileId]',
+      if (vlessEnabled)
+        vlessRulesName(profileId): [
+          'AND,((IN-TYPE,INNER),(DOMAIN,raw.githubusercontent.com)),${vlessTransportName(profileId)}',
+          if (googleByeDpi) ...[
+            'GEOSITE,youtube,YouTube [$profileId]',
+            'GEOSITE,google,Google [$profileId]',
+          ],
+          ...config['rules'] as List,
+          'MATCH,${vlessTransportName(profileId)}',
         ],
-        ...config['rules'] as List,
-        'MATCH,${vlessTransportName(profileId)}',
-      ],
-      wdttRulesName(profileId): directRules,
+      if (wdttEnabled) wdttRulesName(profileId): directRules,
+      if (managed)
+        olcrtcRulesName(profileId): ['MATCH,${olcrtcTransportName(profileId)}'],
     };
-    config['rules'] = ['MATCH,${wdttRouteGroupName(profileId)}'];
+    config['rules'] = [
+      'MATCH,${wdttRouteGroupName(profileId, managed: managed)}',
+    ];
   }
   final dns = Map<String, dynamic>.from(config['dns'] as Map? ?? {});
   dns['direct-nameserver'] = ['system'];

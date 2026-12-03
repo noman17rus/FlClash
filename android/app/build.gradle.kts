@@ -25,6 +25,9 @@ val hasReleaseSigning = releaseStoreFile.exists() &&
 val byeDpiSource = file("src/main/byedpi")
 val byeDpiOutput = layout.buildDirectory.dir("intermediates/byedpi-bin")
 val byeDpiJni = layout.buildDirectory.dir("generated/byedpi")
+val olcRtcJni = providers.gradleProperty("everensOlcrtcJni")
+    .map { file(it) }
+    .orElse(rootProject.file("../../.build/olcrtc-android"))
 val ndkBuildName = if (System.getProperty("os.name").startsWith("Windows")) "ndk-build.cmd" else "ndk-build"
 val byeDpiNdk = androidComponents.sdkComponents.sdkDirectory.map {
     it.file("ndk/${libs.versions.ndkVersion.get()}/$ndkBuildName")
@@ -107,6 +110,7 @@ android {
 
     sourceSets {
         getByName("main").jniLibs.srcDir(byeDpiJni.get().asFile)
+        getByName("main").jniLibs.srcDir(olcRtcJni.get())
         // Unit tests live under android/tests/ instead of each module's src/test.
         getByName("test").java.setSrcDirs(listOf("../tests/app"))
         getByName("test").kotlin.setSrcDirs(listOf("../tests/app"))

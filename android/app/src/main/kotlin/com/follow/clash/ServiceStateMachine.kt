@@ -144,7 +144,8 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         applySharedState()
         val next = state.vpnOptions
         if (isRunRequested && next != null &&
-            (previous?.wdttLink != next.wdttLink || previous?.wdttFallback != next.wdttFallback)
+            (previous?.wdttLink != next.wdttLink || previous?.wdttFallback != next.wdttFallback ||
+                previous?.transportSubscription != next.transportSubscription)
         ) {
             val request = captureRequestToken()
             host.scope.launch { applyWdttChange(request) }
@@ -285,6 +286,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             val latest = sharedState.vpnOptions
             val currentOptions = options.copy(
                 wdttLink = latest?.wdttLink,
+                transportSubscription = latest?.transportSubscription,
                 wdttFallback = latest?.wdttFallback ?: false,
             )
             when {

@@ -514,6 +514,7 @@ _VpnOptions _$VpnOptionsFromJson(Map<String, dynamic> json) => _VpnOptions(
   mtu: (json['mtu'] as num?)?.toInt() ?? 0,
   congestionController: json['congestionController'] as String? ?? '',
   wdttLink: json['wdttLink'] as String?,
+  transportSubscription: json['transportSubscription'] as String?,
   wdttFallback: json['wdttFallback'] as bool? ?? false,
   byeDpiStrategy: json['byeDpiStrategy'] as String?,
 );
@@ -533,6 +534,7 @@ Map<String, dynamic> _$VpnOptionsToJson(_VpnOptions instance) =>
       'mtu': instance.mtu,
       'congestionController': instance.congestionController,
       'wdttLink': instance.wdttLink,
+      'transportSubscription': instance.transportSubscription,
       'wdttFallback': instance.wdttFallback,
       'byeDpiStrategy': instance.byeDpiStrategy,
     };

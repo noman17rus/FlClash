@@ -25,6 +25,7 @@ internal class WdttFailover(
     private val clock: () -> Long = { SystemClock.elapsedRealtime() },
     private val rpc: suspend (String, Map<String, Any>) -> JsonElement = ::invokeFailoverMethod,
     private val connectionMode: () -> ConnectionMode = { ConnectionMode.balanced },
+    managedReconcile: (suspend (ManagedTransport, Boolean, Boolean, Boolean) -> Boolean)? = null,
 ) {
     val status = WdttFailoverStatus()
     private val policy = WdttFailoverPolicy()
@@ -33,6 +34,9 @@ internal class WdttFailover(
     private var routeMode: String? = null
     private var restart = false
     private var offlineSince: Long? = null
+    private val managed = managedReconcile?.let {
+        ManagedTransportFailover(status, it, ::probe, ::probeTransport, ::readProxies, ::select)
+    }
 
     suspend fun run() = coroutineScope {
         while (isActive) {
@@ -59,6 +63,7 @@ internal class WdttFailover(
             policy.mode = modeSetting
             policy.networkChanged(now)
             nextProbe = 0
+            managed?.reset()
         }
         if (revision != network.revision) {
             restart = revision >= 0
@@ -77,7 +82,15 @@ internal class WdttFailover(
             status.update(phase = "checking")
             return
         }
-        val proxies = call("proxy.list").asJsonObject.getAsJsonObject("proxies")
+        val proxies = readProxies()
+        val managedRoute = proxies.keySet().singleOrNull { it.startsWith("VLESS / olcRTC / WDTT [") }
+        if (managed != null && managedRoute != null) {
+            managed.tick(proxies, managedRoute, revision, restart, now, modeSetting) {
+                networkState() == network && connectionMode() == modeSetting
+            }
+            restart = false
+            return
+        }
         val route = proxies.keySet().singleOrNull { it.startsWith("VLESS / WDTT [") } ?: return
         val suffix = route.removePrefix("VLESS / WDTT ")
         val primary = "VLESS $suffix"
@@ -191,6 +204,19 @@ internal class WdttFailover(
     private suspend fun select(group: String, proxy: String) {
         val result = call("proxy.select", mapOf("group-name" to group, "proxy-name" to proxy)).asJsonObject
         check(result.get("message")?.asString.orEmpty().isEmpty()) { "Core refused tunnel selection" }
+    }
+
+    private suspend fun readProxies(): com.google.gson.JsonObject =
+        call("proxy.list").asJsonObject.getAsJsonObject("proxies")
+
+    private suspend fun probeTransport(proxy: String): Boolean {
+        for (url in listOf("https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/generate_204")) {
+            val result = call("proxy.testDelay", mapOf(
+                "proxy-name" to proxy, "test-url" to url, "timeout" to 4_000,
+            ))
+            if (!result.isJsonNull && (result.asJsonObject.get("value")?.asInt ?: 0) > 0) return true
+        }
+        return false
     }
 
     private suspend fun call(method: String, arguments: Map<String, Any> = emptyMap()): JsonElement =

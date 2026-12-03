@@ -539,15 +539,23 @@ class SetupAction extends _$SetupAction {
     final scriptContent = isCustom ? null : await setupState.script?.content;
     final hasScript = scriptContent?.isNotEmpty == true;
     final managed = setupState.overrides.managedAccountId.isNotEmpty;
-    final withWdttFallback =
+    final subscriptionUrl = ref.read(profileProvider(profileId))?.url ?? '';
+    final managedTransport =
         system.isAndroid &&
-        setupState.overrides.wdttFallbackLink.isWdttLink &&
-        (!managed ||
-            (setupState.overrides.vlessEnabled &&
-                setupState.overrides.wdttEnabled));
+        managed &&
+        !ref.read(safeModeProvider) &&
+        isProvisioningSubscription(subscriptionUrl);
+    final withWdttFallback =
+        managedTransport ||
+        (system.isAndroid &&
+            setupState.overrides.wdttFallbackLink.isWdttLink &&
+            (!managed ||
+                (setupState.overrides.vlessEnabled &&
+                    setupState.overrides.wdttEnabled)));
     final managedWdttOnly =
         system.isAndroid &&
         managed &&
+        !managedTransport &&
         !setupState.overrides.vlessEnabled &&
         setupState.overrides.wdttEnabled;
     final wdttStandalone =
@@ -585,7 +593,13 @@ class SetupAction extends _$SetupAction {
           for (final entry in entries)
             if (entry is Map) Map<String, dynamic>.from(entry),
       ];
-      if (!proxies.any((proxy) => proxy['type'] == 'vless')) {
+      final vlessEnabled =
+          !managedTransport || setupState.overrides.vlessEnabled;
+      final wdttEnabled =
+          !managedTransport ||
+          (setupState.overrides.wdttEnabled &&
+              setupState.overrides.wdttFallbackLink.isWdttLink);
+      if (vlessEnabled && !proxies.any((proxy) => proxy['type'] == 'vless')) {
         throw MessageException(currentAppLocalizations.shareLinksInvalid);
       }
       final groups = rawConfig['proxy-groups'] as List? ?? const [];
@@ -606,7 +620,16 @@ class SetupAction extends _$SetupAction {
               ].any((name) => taken.contains('$name [$profileId]'))) ||
           taken.contains(vlessTransportName(profileId)) ||
           taken.contains(wdttTransportName(profileId)) ||
-          taken.contains(wdttRouteGroupName(profileId)) ||
+          taken.contains(
+            wdttRouteGroupName(profileId, managed: managedTransport),
+          ) ||
+          (managedTransport &&
+              (taken.contains(olcrtcTransportName(profileId)) ||
+                  taken.contains(activeTransportName(profileId)) ||
+                  WdttRouteMode.values.any(
+                    (mode) =>
+                        taken.contains(managedTransportGroup(mode, profileId)),
+                  ))) ||
           WdttRouteMode.values.any(
             (mode) => taken.contains(mode.proxyName(profileId)),
           )) {
@@ -616,6 +639,11 @@ class SetupAction extends _$SetupAction {
         proxies,
         profileId,
         googleByeDpi: googleByeDpi,
+        subscriptionToken: managedTransport
+            ? Uri.parse(subscriptionUrl).pathSegments.last
+            : null,
+        vlessEnabled: vlessEnabled,
+        wdttEnabled: wdttEnabled,
       );
       rawConfig = {
         ...rawConfig,
@@ -671,6 +699,7 @@ class SetupAction extends _$SetupAction {
       wdttFallback: withWdttFallback,
       wdttStandalone: wdttStandalone,
       googleByeDpi: googleByeDpi,
+      managedTransport: managedTransport,
     );
     if (profileBase == null) {
       return (yaml: res.yaml, md5: res.md5, counts: res.counts, base: null);

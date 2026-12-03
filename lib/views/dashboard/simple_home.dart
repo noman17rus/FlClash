@@ -131,13 +131,11 @@ class SimpleHomeView extends ConsumerWidget {
                 : () => _toggle(ref, state),
           ),
           if (profile != null &&
-              profile.overrides.wdttFallbackLink.isWdttLink) ...[
+              (profile.overrides.wdttFallbackLink.isWdttLink ||
+                  (profile.isManaged &&
+                      isProvisioningSubscription(profile.url)))) ...[
             const SizedBox(height: 12),
-            WdttRouteCard(
-              profileId: profile.id,
-              compact: true,
-              simple: true,
-            ),
+            WdttRouteCard(profileId: profile.id, compact: true, simple: true),
           ],
           if (profile == null) ...[
             const SizedBox(height: 12),
