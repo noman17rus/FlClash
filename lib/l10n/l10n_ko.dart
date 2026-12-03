@@ -3954,6 +3954,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get wdttHistory => '최근 연결 이벤트';
 
   @override
+  String get wdttAutomatic => 'WDTT 자동';
+
+  @override
+  String get wdttAutomaticHint =>
+      '자동 모드에서는 WDTT로 전환될 수 있습니다. 수동 WDTT는 전환되지 않습니다.';
+
+  @override
   String get diagnostics => '연결 진단';
 
   @override

@@ -1285,6 +1285,8 @@
   "wdttRecoveryReady": "VLESS is working — automatic monitoring active",
   "wdttRecoveryOffline": "Recovery paused until the network returns",
   "wdttHistory": "Recent connection events",
+  "wdttAutomatic": "Automatic WDTT",
+  "wdttAutomaticHint": "Auto mode may switch to WDTT; manual WDTT never switches away.",
   "diagnostics": "Connection diagnostics",
   "diagnosticTurn": "TURN access",
   "diagnosticInternet": "Internet access",

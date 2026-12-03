@@ -110,6 +110,25 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             }
             "byeDpiCancel" -> { byeDpiProbe?.cancel(); result.success(null) }
             "getConnectionMode" -> result.success(ServiceController.connectionMode.name)
+            "getManagedAutoWdtt" -> {
+                val id = call.arguments as? Int
+                if (id == null) {
+                    result.error("INVALID_ARGUMENT", "Missing profile id", null)
+                    return
+                }
+                result.success(ServiceController.managedAutoWdtt("[$id]"))
+            }
+            "setManagedAutoWdtt" -> {
+                val args = call.arguments as? Map<*, *>
+                val id = args?.get("profileId") as? Int
+                val enabled = args?.get("enabled") as? Boolean
+                if (id == null || enabled == null) {
+                    result.error("INVALID_ARGUMENT", "Missing profile id or value", null)
+                    return
+                }
+                ServiceController.setManagedAutoWdtt("[$id]", enabled)
+                result.success(true)
+            }
             "setConnectionMode" -> {
                 val mode = ConnectionMode.entries.firstOrNull { it.name == call.arguments as? String }
                 if (mode == null) {

@@ -3830,6 +3830,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wdttHistory => '最近连接事件';
 
   @override
+  String get wdttAutomatic => '自动 WDTT';
+
+  @override
+  String get wdttAutomaticHint => '自动模式可切换到 WDTT；手动 WDTT 不会切换。';
+
+  @override
   String get diagnostics => '连接诊断';
 
   @override

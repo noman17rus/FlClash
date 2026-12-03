@@ -1170,6 +1170,8 @@
   "wdttRecoveryReady": "VLESS 正常 — 自动监测已启用",
   "wdttRecoveryOffline": "恢复已暂停，等待网络连接",
   "wdttHistory": "最近连接事件",
+  "wdttAutomatic": "自动 WDTT",
+  "wdttAutomaticHint": "自动模式可切换到 WDTT；手动 WDTT 不会切换。",
   "diagnostics": "连接诊断",
   "diagnosticTurn": "获取 TURN 访问权限",
   "diagnosticInternet": "互联网连接",

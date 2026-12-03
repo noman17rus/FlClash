@@ -1170,6 +1170,8 @@
   "wdttRecoveryReady": "VLESS は正常 — 自動監視中",
   "wdttRecoveryOffline": "ネットワーク復帰まで復旧を停止",
   "wdttHistory": "最近の接続イベント",
+  "wdttAutomatic": "WDTT 自動",
+  "wdttAutomaticHint": "自動モードでは WDTT に切り替わる場合があります。手動 WDTT は切り替わりません。",
   "diagnostics": "接続診断",
   "diagnosticTurn": "TURN アクセス",
   "diagnosticInternet": "インターネット接続",

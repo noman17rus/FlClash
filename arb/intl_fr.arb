@@ -1170,6 +1170,8 @@
   "wdttRecoveryReady": "VLESS fonctionne — surveillance automatique active",
   "wdttRecoveryOffline": "Rétablissement suspendu en attendant le réseau",
   "wdttHistory": "Événements de connexion récents",
+  "wdttAutomatic": "WDTT automatique",
+  "wdttAutomaticHint": "Le mode automatique peut basculer vers WDTT ; le WDTT manuel ne bascule pas.",
   "diagnostics": "Diagnostic de connexion",
   "diagnosticTurn": "Accès TURN",
   "diagnosticInternet": "Accès à Internet",

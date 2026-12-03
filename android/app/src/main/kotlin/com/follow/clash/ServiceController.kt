@@ -42,6 +42,13 @@ object ServiceController {
     internal val connectionMode: ConnectionMode
         get() = selectedConnectionMode ?: ConnectionMode.fromName(connectionPreferences.getString("mode", null))
 
+    internal fun managedAutoWdtt(suffix: String): Boolean =
+        connectionPreferences.getBoolean("managed_auto_wdtt$suffix", false)
+
+    internal fun setManagedAutoWdtt(suffix: String, enabled: Boolean) {
+        connectionPreferences.edit().putBoolean("managed_auto_wdtt$suffix", enabled).apply()
+    }
+
     internal suspend fun setConnectionMode(mode: ConnectionMode) = lock.withLock {
         connectionPreferences.edit().putString("mode", mode.name).apply()
         selectedConnectionMode = mode
@@ -202,7 +209,7 @@ object ServiceController {
                 if (!needed) olcrtc.stop()
                 reconcileWdtt(active.wdttLink, needed, networkChanged, false)
             }
-        }, connectionMode = { connectionMode }, managedReconcile = { transport, needed, networkChanged, manual ->
+        }, connectionMode = { connectionMode }, autoWdtt = { suffix -> managedAutoWdtt(suffix) }, managedReconcile = { transport, needed, networkChanged, manual ->
             lock.withLock {
                 if (runtime !== active) return@withLock false
                 when (transport) {

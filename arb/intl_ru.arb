@@ -1170,6 +1170,8 @@
   "wdttRecoveryReady": "VLESS работает — автоматическая проверка включена",
   "wdttRecoveryOffline": "Восстановление приостановлено до появления сети",
   "wdttHistory": "Последние события подключения",
+  "wdttAutomatic": "Автоматический WDTT",
+  "wdttAutomaticHint": "В авторежиме можно переключаться на WDTT; ручной WDTT не переключается.",
   "diagnostics": "Диагностика соединения",
   "diagnosticTurn": "Получение TURN-доступа",
   "diagnosticInternet": "Выход в интернет",

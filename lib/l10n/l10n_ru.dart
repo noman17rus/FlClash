@@ -4060,6 +4060,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get wdttHistory => 'Последние события подключения';
 
   @override
+  String get wdttAutomatic => 'Автоматический WDTT';
+
+  @override
+  String get wdttAutomaticHint =>
+      'В авторежиме можно переключаться на WDTT; ручной WDTT не переключается.';
+
+  @override
   String get diagnostics => 'Диагностика соединения';
 
   @override

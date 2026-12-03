@@ -167,6 +167,17 @@ class Service {
   Future<String?> getConnectionMode() =>
       methodChannel.invokeMethod<String>('getConnectionMode');
 
+  Future<bool> getManagedAutoWdtt(int profileId) async =>
+      await methodChannel.invokeMethod<bool>('getManagedAutoWdtt', profileId) ??
+      false;
+
+  Future<bool> setManagedAutoWdtt(int profileId, bool enabled) async =>
+      await methodChannel.invokeMethod<bool>('setManagedAutoWdtt', {
+        'profileId': profileId,
+        'enabled': enabled,
+      }) ??
+      false;
+
   Future<Map<Object?, Object?>> byeDpiCatalog({
     bool refresh = false,
     bool automatic = false,

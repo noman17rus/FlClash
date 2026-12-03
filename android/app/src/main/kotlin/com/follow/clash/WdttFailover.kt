@@ -26,6 +26,7 @@ internal class WdttFailover(
     private val rpc: suspend (String, Map<String, Any>) -> JsonElement = ::invokeFailoverMethod,
     private val connectionMode: () -> ConnectionMode = { ConnectionMode.balanced },
     managedReconcile: (suspend (ManagedTransport, Boolean, Boolean, Boolean) -> Boolean)? = null,
+    autoWdtt: (String) -> Boolean = { false },
 ) {
     val status = WdttFailoverStatus()
     private val policy = WdttFailoverPolicy()
@@ -35,7 +36,15 @@ internal class WdttFailover(
     private var restart = false
     private var offlineSince: Long? = null
     private val managed = managedReconcile?.let {
-        ManagedTransportFailover(status, it, ::probe, ::probeTransport, ::readProxies, ::select)
+        ManagedTransportFailover(
+            status,
+            it,
+            ::probe,
+            ::probeTransport,
+            ::readProxies,
+            ::select,
+            autoWdttEnabled = autoWdtt,
+        )
     }
 
     suspend fun run() = coroutineScope {

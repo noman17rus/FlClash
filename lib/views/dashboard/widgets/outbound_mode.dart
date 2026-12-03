@@ -234,6 +234,8 @@ class _WdttRouteCardState extends ConsumerState<WdttRouteCard> {
   bool _warpCheckScheduled = false;
   bool? _warpWorking;
   DateTime? _warpCheckedAt;
+  bool _autoWdtt = false;
+  bool _autoWdttLoaded = false;
 
   String get _warpGroup => warpRouteGroupName(widget.profileId);
 
@@ -310,10 +312,30 @@ class _WdttRouteCardState extends ConsumerState<WdttRouteCard> {
     }
   }
 
+  Future<void> _loadAutoWdtt() async {
+    final value = await service?.getManagedAutoWdtt(widget.profileId);
+    if (!mounted) return;
+    setState(() {
+      _autoWdtt = value ?? false;
+      _autoWdttLoaded = true;
+    });
+  }
+
+  Future<void> _setAutoWdtt(bool value) async {
+    final previous = _autoWdtt;
+    setState(() => _autoWdtt = value);
+    final saved =
+        await service?.setManagedAutoWdtt(widget.profileId, value) ?? false;
+    if (!saved && mounted) {
+      setState(() => _autoWdtt = previous);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _loadStatus();
+    _loadAutoWdtt();
     _statusRefresh = Timer.periodic(const Duration(seconds: 2), (_) {
       _loadStatus();
     });
@@ -489,6 +511,28 @@ class _WdttRouteCardState extends ConsumerState<WdttRouteCard> {
             leading: [indicator, ?warpIndicator],
           ),
           controls,
+          if (managed) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.wdttAutomatic,
+                    style: AppTextStyle.body.of(context),
+                  ),
+                ),
+                Switch(
+                  value: _autoWdtt,
+                  onChanged: _autoWdttLoaded ? _setAutoWdtt : null,
+                ),
+              ],
+            ),
+            Text(
+              l10n.wdttAutomaticHint,
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+          ],
           DashboardByeDpiToggle(
             profileId: id,
             unavailable: failover?['byeDpiUnavailable'] == true,

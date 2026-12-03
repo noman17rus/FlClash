@@ -65,6 +65,7 @@ internal class ManagedTransportFailover(
     private val probe: suspend (String) -> Boolean,
     private val readProxies: suspend () -> JsonObject,
     private val select: suspend (String, String) -> Unit,
+    private val autoWdttEnabled: (String) -> Boolean = { false },
 ) {
     private val recovery = TransportRecovery()
     private var preference: String? = null
@@ -95,8 +96,13 @@ internal class ManagedTransportFailover(
         val order = ManagedTransport.entries.filter { member ->
             selectorState.getAsJsonArray("all").any { it.asString == member.route(suffix) }
         }
+        val autoWdtt = autoWdttEnabled(suffix)
         val requestedWdtt = chosen == ManagedTransport.WDTT.preference(suffix)
-        val candidates = if (requestedWdtt) order else order.filterNot { it == ManagedTransport.WDTT }
+        val candidates = when {
+            requestedWdtt -> order.filter { it == ManagedTransport.WDTT }
+            autoWdtt -> order
+            else -> order.filterNot { it == ManagedTransport.WDTT }
+        }
         val backups = candidates.filterNot { it == ManagedTransport.VLESS }
         if (networkChanged || preference != chosen) {
             val requested = !networkChanged && preference != null
@@ -113,7 +119,15 @@ internal class ManagedTransportFailover(
             if (currentRoute != "REJECT") select(selector, "REJECT")
             order.filterNot { it == ManagedTransport.VLESS }.forEach { setRunning(it, false, true, false) }
         }
-        val staleWdtt = !requestedWdtt && currentRoute == ManagedTransport.WDTT.route(suffix)
+        if (requestedWdtt) {
+            if (currentRoute != ManagedTransport.WDTT.route(suffix) && currentRoute != "REJECT") {
+                select(selector, "REJECT")
+            }
+            order.filterNot { it == ManagedTransport.WDTT }.forEach {
+                setRunning(it, false, false, false)
+            }
+        }
+        val staleWdtt = !requestedWdtt && !autoWdtt && currentRoute == ManagedTransport.WDTT.route(suffix)
         if (!networkChanged && staleWdtt) {
             if (currentRoute != "REJECT") select(selector, "REJECT")
             setRunning(ManagedTransport.WDTT, false, false, false)

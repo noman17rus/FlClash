@@ -7134,6 +7134,18 @@ abstract class AppLocalizations {
   /// **'Recent connection events'**
   String get wdttHistory;
 
+  /// No description provided for @wdttAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic WDTT'**
+  String get wdttAutomatic;
+
+  /// No description provided for @wdttAutomaticHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto mode may switch to WDTT; manual WDTT never switches away.'**
+  String get wdttAutomaticHint;
+
   /// No description provided for @diagnostics.
   ///
   /// In en, this message translates to:

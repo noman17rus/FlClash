@@ -4065,6 +4065,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wdttHistory => 'Recent connection events';
 
   @override
+  String get wdttAutomatic => 'Automatic WDTT';
+
+  @override
+  String get wdttAutomaticHint =>
+      'Auto mode may switch to WDTT; manual WDTT never switches away.';
+
+  @override
   String get diagnostics => 'Connection diagnostics';
 
   @override

@@ -3879,6 +3879,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get wdttHistory => '最近の接続イベント';
 
   @override
+  String get wdttAutomatic => 'WDTT 自動';
+
+  @override
+  String get wdttAutomaticHint =>
+      '自動モードでは WDTT に切り替わる場合があります。手動 WDTT は切り替わりません。';
+
+  @override
   String get diagnostics => '接続診断';
 
   @override

@@ -50,6 +50,27 @@ class ManagedTransportFailoverTest {
     }
 
     @Test
+    fun `auto can select WDTT when it is enabled`() = runTest {
+        val f = Fixture(autoWdtt = true)
+        f.olcrtcHealthy = false
+        f.tick(0)
+        assertTrue(f.running.any { it.first == WDTT && it.second })
+        assertEquals(WDTT.route("[1]"), f.currentRoute)
+    }
+
+    @Test
+    fun `manual WDTT does not fall back when it fails`() = runTest {
+        val f = Fixture()
+        f.mode = WDTT.preference("[1]")
+        f.vlessHealthy = true
+        f.wdttHealthy = false
+        f.tick(0)
+        assertFalse(f.selections.contains(VLESS.route("[1]")))
+        assertFalse(f.selections.contains(OLCRTC.route("[1]")))
+        assertEquals("REJECT", f.currentRoute)
+    }
+
+    @Test
     fun `WARP stops a running WDTT`() = runTest {
         val f = Fixture()
         f.mode = "WARP [1]"
@@ -58,11 +79,13 @@ class ManagedTransportFailoverTest {
         assertTrue(f.running.any { it.first == WDTT && !it.second })
     }
 
-    private class Fixture {
+    private class Fixture(autoWdtt: Boolean = false) {
         var mode = "Auto [1]"
         var currentRoute = "REJECT"
         var vlessHealthy = false
         var backupsHealthy = true
+        var olcrtcHealthy = true
+        var wdttHealthy = true
         val running = mutableListOf<Triple<ManagedTransport, Boolean, Boolean>>()
         val selections = mutableListOf<String>()
 
@@ -73,12 +96,20 @@ class ManagedTransportFailoverTest {
                 true
             },
             vlessProbe = { _, _, _, _ -> vlessHealthy },
-            probe = { backupsHealthy },
+            probe = { proxy ->
+                when {
+                    !backupsHealthy -> false
+                    proxy.startsWith(OLCRTC.proxy("[1]")) -> olcrtcHealthy
+                    proxy.startsWith(WDTT.proxy("[1]")) -> wdttHealthy
+                    else -> true
+                }
+            },
             readProxies = { proxies() },
             select = { _, proxy ->
                 selections += proxy
                 currentRoute = proxy
             },
+            autoWdttEnabled = { autoWdtt },
         )
 
         fun proxies(): JsonObject = JsonParser.parseString(
