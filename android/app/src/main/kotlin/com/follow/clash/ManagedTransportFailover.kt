@@ -95,7 +95,9 @@ internal class ManagedTransportFailover(
         val order = ManagedTransport.entries.filter { member ->
             selectorState.getAsJsonArray("all").any { it.asString == member.route(suffix) }
         }
-        val backups = order.filterNot { it == ManagedTransport.VLESS }
+        val requestedWdtt = chosen == ManagedTransport.WDTT.preference(suffix)
+        val candidates = if (requestedWdtt) order else order.filterNot { it == ManagedTransport.WDTT }
+        val backups = candidates.filterNot { it == ManagedTransport.VLESS }
         if (networkChanged || preference != chosen) {
             val requested = !networkChanged && preference != null
             reset()
@@ -103,18 +105,23 @@ internal class ManagedTransportFailover(
             requestedPreference = requested
         }
         if (chosen == "WARP $suffix") {
-            backups.forEach { setRunning(it, false, false, false) }
+            order.filterNot { it == ManagedTransport.VLESS }.forEach { setRunning(it, false, false, false) }
             status.update(route, "activeTransport", "WARP")
             return
         }
         if (networkChanged) {
             if (currentRoute != "REJECT") select(selector, "REJECT")
-            backups.forEach { setRunning(it, false, true, false) }
+            order.filterNot { it == ManagedTransport.VLESS }.forEach { setRunning(it, false, true, false) }
+        }
+        val staleWdtt = !requestedWdtt && currentRoute == ManagedTransport.WDTT.route(suffix)
+        if (!networkChanged && staleWdtt) {
+            if (currentRoute != "REJECT") select(selector, "REJECT")
+            setRunning(ManagedTransport.WDTT, false, false, false)
         }
         if (now < nextProbe) return
-        val preferred = order.firstOrNull { it.preference(suffix) == chosen }
-        val priorities = listOfNotNull(preferred) + order.filterNot { it == preferred }
-        val active = if (networkChanged) null else order.firstOrNull { it.route(suffix) == currentRoute }
+        val preferred = candidates.firstOrNull { it.preference(suffix) == chosen }
+        val priorities = listOfNotNull(preferred) + candidates.filterNot { it == preferred }
+        val active = if (networkChanged || staleWdtt) null else candidates.firstOrNull { it.route(suffix) == currentRoute }
         val primary = priorities.firstOrNull() ?: return
 
         val vlessGroup = proxies.getAsJsonObject(ManagedTransport.VLESS.proxy(suffix))
